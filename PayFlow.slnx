@@ -1,5 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/PayFlow.Api/PayFlow.Api.csproj" />
+    <Project Path="src/PayFlow.Application/PayFlow.Application.csproj" />
+    <Project Path="src/PayFlow.Domain/PayFlow.Domain.csproj" />
+    <Project Path="src/PayFlow.Infrastructure/PayFlow.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PayFlow.Domain.Tests/PayFlow.Domain.Tests.csproj" />
   </Folder>
 </Solution>
