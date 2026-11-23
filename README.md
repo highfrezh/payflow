@@ -129,8 +129,11 @@ Each architectural component is evaluated with a small experiment, written up in
 | E7. Sharding (optional) | What does partitioning cost and gain at this scale? | Optional |
 
 ## Getting Started
+1. Start the database: `docker compose up -d`
+2. (More steps will be added as the API is built.)
 
-Setup instructions will be added when the initial ASP.NET Core solution, database configuration, and authentication implementation are ready. The goal is a single-command start with `docker compose up`.
+
+Setup instructions will be added when the initial ASP.N up`.ET Core solution, database configuration, and authentication implementation are ready. The goal is a single-command start with `docker compose
 
 ## Testing and Performance
 

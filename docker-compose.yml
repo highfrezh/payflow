@@ -1,0 +1,26 @@
+# Local development environment for PayFlow.
+# Start:  docker compose up -d
+# Stop:   docker compose down        (keeps your data)
+# Reset:  docker compose down -v     (deletes the database volume)
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: payflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-payflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-payflow_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-payflow}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - payflow-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-payflow} -d ${POSTGRES_DB:-payflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  payflow-pgdata:
