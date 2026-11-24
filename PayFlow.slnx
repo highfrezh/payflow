@@ -6,6 +6,7 @@
     <Project Path="src/PayFlow.Infrastructure/PayFlow.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/PayFlow.Application.Tests/PayFlow.Application.Tests.csproj" />
     <Project Path="tests/PayFlow.Domain.Tests/PayFlow.Domain.Tests.csproj" />
   </Folder>
 </Solution>
