@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PayFlow.Application.Abstractions;
 using PayFlow.Infrastructure.Persistence;
+using PayFlow.Infrastructure.Persistence.Repositories;
+using PayFlow.Infrastructure.Services;
 
 namespace PayFlow.Infrastructure;
 
@@ -10,6 +13,15 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
     {
         services.AddDbContext<PayFlowDbContext>(options => options.UseNpgsql(connectionString));
+
+        // One set per request (they share that request's DbContext and transaction).
+        services.AddScoped<IWalletRepository, WalletRepository>();
+        services.AddScoped<ITransferRepository, TransferRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        // No state, so one shared instance is fine.
+        services.AddSingleton<IIdGenerator, GuidV7IdGenerator>();
+        services.AddSingleton(TimeProvider.System);
 
         return services;
     }

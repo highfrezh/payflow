@@ -8,5 +8,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/PayFlow.Application.Tests/PayFlow.Application.Tests.csproj" />
     <Project Path="tests/PayFlow.Domain.Tests/PayFlow.Domain.Tests.csproj" />
+    <Project Path="tests/PayFlow.IntegrationTests/PayFlow.IntegrationTests.csproj" />
   </Folder>
 </Solution>
