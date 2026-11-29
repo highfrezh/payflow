@@ -17,6 +17,7 @@ public static class DependencyInjection
         // One set per request (they share that request's DbContext and transaction).
         services.AddScoped<IWalletRepository, WalletRepository>();
         services.AddScoped<ITransferRepository, TransferRepository>();
+        services.AddScoped<IIdempotencyRepository, IdempotencyRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         // No state, so one shared instance is fine.

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PayFlow.Application.Common;
 using PayFlow.Application.Transfers;
 using PayFlow.Domain.Common;
 using PayFlow.Domain.Entities;
@@ -20,7 +21,10 @@ public sealed class TransferFundsIntegrationTests(DatabaseFixture fixture) : ICl
     {
         var userId = Guid.NewGuid();
         var wallet = Wallet.Create(Guid.NewGuid(), userId, Currency.NGN);
-        wallet.Credit(Naira(funds));
+        if (funds > 0)
+        {
+            wallet.Credit(Naira(funds));
+        }
 
         await using var db = fixture.CreateContext();
         db.Wallets.Add(wallet);
@@ -29,19 +33,29 @@ public sealed class TransferFundsIntegrationTests(DatabaseFixture fixture) : ICl
         return (userId, wallet.Id);
     }
 
+    private async Task FundAsync(Guid walletId, decimal amount)
+    {
+        await using var db = fixture.CreateContext();
+        var wallet = await db.Wallets.SingleAsync(w => w.Id == walletId);
+        wallet.Credit(Naira(amount));
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>Runs one transfer exactly like a real request would: its own DbContext, its own transaction.</summary>
-    private async Task<TransferFundsResult> SendAsync(Guid fromUserId, Guid toWalletId, decimal amount)
+    private async Task<TransferFundsResult> SendAsync(Guid fromUserId, Guid toWalletId, decimal amount, string? key = null)
     {
         await using var db = fixture.CreateContext();
 
         var handler = new TransferFundsHandler(
             new WalletRepository(db),
             new TransferRepository(db),
+            new IdempotencyRepository(db),
             new UnitOfWork(db),
             new GuidV7IdGenerator(),
             TimeProvider.System);
 
-        return await handler.HandleAsync(new TransferFundsCommand(fromUserId, toWalletId, amount, "NGN"));
+        var command = new TransferFundsCommand(fromUserId, toWalletId, amount, "NGN", key ?? Guid.NewGuid().ToString("N"));
+        return await handler.HandleAsync(command);
     }
 
     private async Task<Money> BalanceOfAsync(Guid walletId)
@@ -49,6 +63,12 @@ public sealed class TransferFundsIntegrationTests(DatabaseFixture fixture) : ICl
         await using var db = fixture.CreateContext();
         var wallet = await db.Wallets.AsNoTracking().SingleAsync(w => w.Id == walletId);
         return wallet.Balance;
+    }
+
+    private async Task<int> TransferCountFromAsync(Guid walletId)
+    {
+        await using var db = fixture.CreateContext();
+        return await db.Transfers.CountAsync(t => t.SourceWalletId == walletId);
     }
 
     [Fact]
@@ -84,9 +104,7 @@ public sealed class TransferFundsIntegrationTests(DatabaseFixture fixture) : ICl
 
         Assert.Equal(Naira(100m), await BalanceOfAsync(alice.WalletId));
         Assert.Equal(Naira(4000m), await BalanceOfAsync(bob.WalletId));
-
-        await using var db = fixture.CreateContext();
-        Assert.Equal(0, await db.Transfers.CountAsync(t => t.SourceWalletId == alice.WalletId));
+        Assert.Equal(0, await TransferCountFromAsync(alice.WalletId));
     }
 
     [Fact]
@@ -107,5 +125,68 @@ public sealed class TransferFundsIntegrationTests(DatabaseFixture fixture) : ICl
         // Alice: 10,000 - (20 x 10) + (20 x 5) = 9,900.  Bob: 10,000 + 200 - 100 = 10,100.
         Assert.Equal(Naira(9900m), await BalanceOfAsync(alice.WalletId));
         Assert.Equal(Naira(10100m), await BalanceOfAsync(bob.WalletId));
+    }
+
+    [Fact]
+    public async Task Retrying_with_the_same_key_returns_the_saved_result_and_moves_money_once()
+    {
+        var alice = await SeedWalletAsync(10000m);
+        var bob = await SeedWalletAsync(4000m);
+
+        var first = await SendAsync(alice.UserId, bob.WalletId, 2000m, "retry-me");
+        var second = await SendAsync(alice.UserId, bob.WalletId, 2000m, "retry-me");
+
+        Assert.False(first.Replayed);
+        Assert.True(second.Replayed);
+        Assert.Equal(first.TransferId, second.TransferId);
+        Assert.Equal(Naira(8000m), await BalanceOfAsync(alice.WalletId));
+        Assert.Equal(1, await TransferCountFromAsync(alice.WalletId));
+    }
+
+    [Fact]
+    public async Task Ten_identical_requests_at_the_same_time_move_money_exactly_once()
+    {
+        var alice = await SeedWalletAsync(10000m);
+        var bob = await SeedWalletAsync(4000m);
+
+        var requests = Enumerable.Range(0, 10)
+            .Select(_ => SendAsync(alice.UserId, bob.WalletId, 2000m, "same-key"))
+            .ToList();
+
+        var results = await Task.WhenAll(requests);
+
+        Assert.Equal(1, results.Select(r => r.TransferId).Distinct().Count()); // everyone got the same transfer
+        Assert.Equal(1, results.Count(r => !r.Replayed));                      // exactly one did the real work
+        Assert.Equal(Naira(8000m), await BalanceOfAsync(alice.WalletId));
+        Assert.Equal(Naira(6000m), await BalanceOfAsync(bob.WalletId));
+        Assert.Equal(1, await TransferCountFromAsync(alice.WalletId));
+    }
+
+    [Fact]
+    public async Task The_same_key_with_a_different_request_is_refused()
+    {
+        var alice = await SeedWalletAsync(10000m);
+        var bob = await SeedWalletAsync(4000m);
+
+        await SendAsync(alice.UserId, bob.WalletId, 100m, "reused");
+
+        await Assert.ThrowsAsync<IdempotencyKeyConflictException>(() => SendAsync(alice.UserId, bob.WalletId, 200m, "reused"));
+
+        Assert.Equal(Naira(9900m), await BalanceOfAsync(alice.WalletId));
+    }
+
+    [Fact]
+    public async Task A_failed_transfer_does_not_use_up_its_key()
+    {
+        var alice = await SeedWalletAsync(100m);
+        var bob = await SeedWalletAsync(4000m);
+
+        await Assert.ThrowsAsync<InsufficientFundsException>(() => SendAsync(alice.UserId, bob.WalletId, 200m, "second-chance"));
+
+        await FundAsync(alice.WalletId, 500m);
+        var retry = await SendAsync(alice.UserId, bob.WalletId, 200m, "second-chance");
+
+        Assert.False(retry.Replayed); // it ran for real this time, because the failed attempt left no trace
+        Assert.Equal(Naira(400m), await BalanceOfAsync(alice.WalletId));
     }
 }

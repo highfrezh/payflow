@@ -17,6 +17,7 @@ public class TransferFundsHandlerTests
     private readonly Guid _bobUserId = Guid.NewGuid();
     private readonly InMemoryWalletRepository _wallets = new();
     private readonly InMemoryTransferRepository _transfers = new();
+    private readonly InMemoryIdempotencyRepository _idempotency = new();
     private readonly TrackingUnitOfWork _unitOfWork = new();
     private readonly Wallet _alice;
     private readonly Wallet _bob;
@@ -29,7 +30,8 @@ public class TransferFundsHandlerTests
         _wallets.Add(_alice);
         _wallets.Add(_bob);
 
-        _handler = new TransferFundsHandler(_wallets, _transfers, _unitOfWork, new TestIdGenerator(), new FixedTimeProvider(Now));
+        _handler = new TransferFundsHandler(
+            _wallets, _transfers, _idempotency, _unitOfWork, new TestIdGenerator(), new FixedTimeProvider(Now));
     }
 
     private static Money Naira(string amount) =>
@@ -42,8 +44,10 @@ public class TransferFundsHandlerTests
         return wallet;
     }
 
+    private static string NewKey() => Guid.NewGuid().ToString("N");
+
     private TransferFundsCommand Send(decimal amount, string currency = "NGN") =>
-        new(_aliceUserId, _bob.Id, amount, currency);
+        new(_aliceUserId, _bob.Id, amount, currency, NewKey());
 
     [Fact]
     public async Task Sends_money_from_the_callers_wallet_to_the_recipient()
@@ -74,6 +78,7 @@ public class TransferFundsHandlerTests
         Assert.Equal("NGN", result.Currency);
         Assert.Equal(8000m, result.SenderBalanceAfter);
         Assert.Equal(Now, result.CreatedAt);
+        Assert.False(result.Replayed);
     }
 
     [Fact]
@@ -89,7 +94,7 @@ public class TransferFundsHandlerTests
     [Fact]
     public async Task A_user_without_a_wallet_gets_not_found()
     {
-        var stranger = new TransferFundsCommand(Guid.NewGuid(), _bob.Id, 100m, "NGN");
+        var stranger = new TransferFundsCommand(Guid.NewGuid(), _bob.Id, 100m, "NGN", NewKey());
 
         await Assert.ThrowsAsync<NotFoundException>(() => _handler.HandleAsync(stranger));
 
@@ -99,7 +104,7 @@ public class TransferFundsHandlerTests
     [Fact]
     public async Task An_unknown_recipient_gets_not_found_and_rolls_back()
     {
-        var command = new TransferFundsCommand(_aliceUserId, Guid.NewGuid(), 100m, "NGN");
+        var command = new TransferFundsCommand(_aliceUserId, Guid.NewGuid(), 100m, "NGN", NewKey());
 
         await Assert.ThrowsAsync<NotFoundException>(() => _handler.HandleAsync(command));
 
@@ -143,7 +148,7 @@ public class TransferFundsHandlerTests
     [Fact]
     public async Task Cannot_send_money_to_your_own_wallet()
     {
-        var toSelf = new TransferFundsCommand(_aliceUserId, _alice.Id, 100m, "NGN");
+        var toSelf = new TransferFundsCommand(_aliceUserId, _alice.Id, 100m, "NGN", NewKey());
 
         await Assert.ThrowsAsync<DomainException>(() => _handler.HandleAsync(toSelf));
 

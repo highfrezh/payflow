@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PayFlow.Domain.Entities;
 using PayFlow.Domain.ValueObjects;
 using PayFlow.Infrastructure.Persistence.Converters;
+using PayFlow.Application.Idempotency;
 
 namespace PayFlow.Infrastructure.Persistence;
 
@@ -10,6 +11,7 @@ public sealed class PayFlowDbContext(DbContextOptions<PayFlowDbContext> options)
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Transfer> Transfers => Set<Transfer>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
