@@ -58,7 +58,7 @@ public class DepositFundsHandlerTests
         Assert.Equal(15000m, _userWallet.Balance.ToNaira());
 
         // Transfer record is created with Deposit type
-        var savedTransfer = _transfers.All.Single(t => t.Id == result.TransferId);
+        var savedTransfer = _transfers.Saved.Single(t => t.Id == result.TransferId);
         Assert.Equal(TransferType.Deposit, savedTransfer.Type);
         Assert.Equal(Money.FromNaira(15000m), savedTransfer.Amount);
 
@@ -88,7 +88,7 @@ public class DepositFundsHandlerTests
 
         // Money was moved only once
         Assert.Equal(5000m, _userWallet.Balance.ToNaira());
-        Assert.Single(_transfers.All);
+        Assert.Single(_transfers.Saved);
     }
 
     [Fact]
