@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using PayFlow.Infrastructure.Identity;
 using PayFlow.Infrastructure.Persistence;
 using Xunit;
 
@@ -24,6 +25,31 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     public PayFlowDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<PayFlowDbContext>().UseNpgsql(_connectionString).Options);
+
+    /// <summary>
+    /// Inserts a minimal login account and returns its id. A wallet must belong to a real account
+    /// (there is a foreign key), so tests create the account first. Test setup only: no password is set.
+    /// </summary>
+    public async Task<Guid> CreateUserAsync()
+    {
+        var id = Guid.NewGuid();
+        var name = $"user-{id:N}";
+
+        await using var db = CreateContext();
+        db.Users.Add(new ApplicationUser
+        {
+            Id = id,
+            UserName = name,
+            NormalizedUserName = name.ToUpperInvariant(),
+            Email = $"{name}@example.test",
+            NormalizedEmail = $"{name}@example.test".ToUpperInvariant(),
+            SecurityStamp = Guid.NewGuid().ToString(),
+            ConcurrencyStamp = Guid.NewGuid().ToString()
+        });
+        await db.SaveChangesAsync();
+
+        return id;
+    }
 
     public async Task InitializeAsync()
     {

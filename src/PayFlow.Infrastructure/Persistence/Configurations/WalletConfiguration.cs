@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PayFlow.Domain.Entities;
+using PayFlow.Infrastructure.Identity;
 
 namespace PayFlow.Infrastructure.Persistence.Configurations;
 
@@ -24,5 +25,10 @@ public sealed class WalletConfiguration : IEntityTypeConfiguration<Wallet>
 
         // One wallet per user. The system wallet has no user (NULL), which PostgreSQL allows to repeat.
         builder.HasIndex(wallet => wallet.UserId).IsUnique().HasDatabaseName("ux_wallets_user_id");
+
+        // A wallet must belong to a real account. (The Domain only knows the user id; this link exists only in the database.)
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(wallet => wallet.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

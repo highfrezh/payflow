@@ -1,12 +1,20 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using PayFlow.Application.Idempotency;
 using PayFlow.Domain.Entities;
 using PayFlow.Domain.ValueObjects;
+using PayFlow.Infrastructure.Identity;
 using PayFlow.Infrastructure.Persistence.Converters;
-using PayFlow.Application.Idempotency;
 
 namespace PayFlow.Infrastructure.Persistence;
 
-public sealed class PayFlowDbContext(DbContextOptions<PayFlowDbContext> options) : DbContext(options)
+/// <summary>
+/// The whole database. It inherits the ASP.NET Core Identity tables (AspNetUsers, AspNetRoles, ...)
+/// and adds PayFlow's own.
+/// </summary>
+public sealed class PayFlowDbContext(DbContextOptions<PayFlowDbContext> options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Transfer> Transfers => Set<Transfer>();
@@ -22,7 +30,9 @@ public sealed class PayFlowDbContext(DbContextOptions<PayFlowDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Picks up WalletConfiguration, TransferConfiguration and LedgerEntryConfiguration automatically.
+        base.OnModelCreating(modelBuilder); // creates the Identity tables. Must come first.
+
+        // Picks up every *Configuration class in this project automatically.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PayFlowDbContext).Assembly);
     }
 }

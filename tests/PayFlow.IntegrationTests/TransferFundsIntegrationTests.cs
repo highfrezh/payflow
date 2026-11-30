@@ -19,7 +19,7 @@ public sealed class TransferFundsIntegrationTests(DatabaseFixture fixture) : ICl
     /// <summary>Puts a wallet with the given balance straight into the database (test setup only).</summary>
     private async Task<(Guid UserId, Guid WalletId)> SeedWalletAsync(decimal funds)
     {
-        var userId = Guid.NewGuid();
+        var userId = await fixture.CreateUserAsync();
         var wallet = Wallet.Create(Guid.NewGuid(), userId, Currency.NGN);
         if (funds > 0)
         {

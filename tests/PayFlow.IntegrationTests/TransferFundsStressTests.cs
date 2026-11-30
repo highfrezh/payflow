@@ -33,7 +33,7 @@ public sealed class TransferFundsStressTests(DatabaseFixture fixture, ITestOutpu
 
     private async Task<(Guid UserId, Guid WalletId)> SeedWalletAsync(decimal funds)
     {
-        var userId = Guid.NewGuid();
+        var userId = await fixture.CreateUserAsync();
         var wallet = Wallet.Create(Guid.NewGuid(), userId, Currency.NGN);
         if (funds > 0)
         {
