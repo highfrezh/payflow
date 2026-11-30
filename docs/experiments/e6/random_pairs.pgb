@@ -1,0 +1,7 @@
+\set src random(1, :wallets)
+\set off random(1, :wallets - 1)
+\set dst (:src + :off - 1) % :wallets + 1
+\set amount random(1, 1000)
+\set k random(1, 2000000000)
+SELECT pf_transfer(lab_id(:src), lab_id(:src), lab_id(:dst), :amount, 'k' || :k, md5((:src)::text || '|' || (:dst)::text || '|' || (:amount)::text), ':mode') AS r \gset
+INSERT INTO outcomes VALUES (':r');

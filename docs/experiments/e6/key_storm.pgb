@@ -1,0 +1,6 @@
+\set k random(1, 50)
+\set src (:k % 5) + 1
+\set dst ((:k + 1) % 5) + 1
+\set amount 10 + :k
+SELECT pf_transfer(lab_id(:src), lab_id(:src), lab_id(:dst), :amount, 'storm-' || :k, md5((:src)::text || '|' || (:dst)::text || '|' || (:amount)::text), ':mode') AS r \gset
+INSERT INTO outcomes VALUES (':r');

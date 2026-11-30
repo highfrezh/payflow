@@ -1,0 +1,3 @@
+\set k random(1, 2000000000)
+SELECT pf_transfer(lab_id(1), lab_id(1), lab_id(2), 100, 'k' || :k, md5('drain'), ':mode') AS r \gset
+INSERT INTO outcomes VALUES (':r');
