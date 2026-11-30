@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using PayFlow.Api.Errors;
 using PayFlow.Application.Auth;
+using PayFlow.Application.Transfers;
+using PayFlow.Application.Wallets;
 using PayFlow.Infrastructure;
 using PayFlow.Infrastructure.Authentication;
 
@@ -25,6 +27,10 @@ builder.Services.AddInfrastructure(connectionString, jwt);
 // Use cases.
 builder.Services.AddScoped<RegisterUserHandler>();
 builder.Services.AddScoped<LoginHandler>();
+builder.Services.AddScoped<TransferFundsHandler>();
+builder.Services.AddScoped<CreateWalletHandler>();
+builder.Services.AddScoped<GetWalletBalanceHandler>();
+builder.Services.AddScoped<GetWalletHistoryHandler>();
 
 // Anyone calling a protected endpoint must send "Authorization: Bearer <token>". Each token is checked here.
 builder.Services

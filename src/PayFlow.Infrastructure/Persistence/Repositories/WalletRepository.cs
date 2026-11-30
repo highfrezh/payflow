@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PayFlow.Application.Abstractions;
+using PayFlow.Application.Common;
+using PayFlow.Application.Wallets;
 using PayFlow.Domain.Entities;
 
 namespace PayFlow.Infrastructure.Persistence.Repositories;
@@ -14,6 +16,25 @@ public sealed class WalletRepository(PayFlowDbContext db) : IWalletRepository
             .Where(wallet => wallet.UserId == userId)
             .Select(wallet => (Guid?)wallet.Id)
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<Wallet?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await db.Wallets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(wallet => wallet.UserId == userId, cancellationToken);
+    }
+
+    public async Task<Wallet?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return await db.Wallets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(wallet => wallet.Id == id, cancellationToken);
+    }
+
+    public async Task AddAsync(Wallet wallet, CancellationToken cancellationToken)
+    {
+        await db.Wallets.AddAsync(wallet, cancellationToken);
     }
 
     /// <remarks>Must be called inside <see cref="UnitOfWork"/>: the locks last until the transaction ends.</remarks>
@@ -34,5 +55,38 @@ public sealed class WalletRepository(PayFlowDbContext db) : IWalletRepository
             .Where(wallet => ids.Contains(wallet.Id))
             .OrderBy(wallet => wallet.Id)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<PagedResult<WalletStatementEntry>> GetStatementAsync(
+        Guid walletId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = db.LedgerEntries
+            .AsNoTracking()
+            .Where(entry => entry.WalletId == walletId);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        var rawEntries = await query
+            .OrderByDescending(entry => entry.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = rawEntries
+            .Select(entry => new WalletStatementEntry(
+                entry.Id,
+                entry.TransferId,
+                entry.Type.ToString(),
+                entry.Amount.ToNaira(),
+                entry.Amount.Currency.Code,
+                entry.BalanceAfter.ToNaira(),
+                entry.CreatedAt))
+            .ToList();
+
+        return new PagedResult<WalletStatementEntry>(items, page, pageSize, totalCount, totalPages);
     }
 }
