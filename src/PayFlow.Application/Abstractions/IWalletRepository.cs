@@ -16,6 +16,9 @@ public interface IWalletRepository
     /// <summary>Finds a wallet by its id, or null if not found.</summary>
     Task<Wallet?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>Gets the system funding wallet for the given currency, or creates it if not yet existing.</summary>
+    Task<Wallet> GetOrCreateSystemWalletAsync(PayFlow.Domain.ValueObjects.Currency currency, PayFlow.Domain.ValueObjects.Money initialFunds, CancellationToken cancellationToken);
+
     /// <summary>Adds a new wallet to the store.</summary>
     Task AddAsync(Wallet wallet, CancellationToken cancellationToken);
 

@@ -8,6 +8,8 @@ namespace PayFlow.Infrastructure.Persistence.Repositories;
 
 public sealed class WalletRepository(PayFlowDbContext db) : IWalletRepository
 {
+    public static readonly Guid SystemWalletNgnId = new("00000000-0000-0000-0000-000000000001");
+
     public async Task<Guid?> GetWalletIdByUserIdAsync(Guid userId, CancellationToken cancellationToken)
     {
         // Only the id is read, and nothing is tracked, so no stale copy of a wallet is ever kept.
@@ -30,6 +32,25 @@ public sealed class WalletRepository(PayFlowDbContext db) : IWalletRepository
         return await db.Wallets
             .AsNoTracking()
             .FirstOrDefaultAsync(wallet => wallet.Id == id, cancellationToken);
+    }
+
+    public async Task<Wallet> GetOrCreateSystemWalletAsync(
+        PayFlow.Domain.ValueObjects.Currency currency,
+        PayFlow.Domain.ValueObjects.Money initialFunds,
+        CancellationToken cancellationToken)
+    {
+        var existing = await db.Wallets
+            .FirstOrDefaultAsync(w => w.IsSystem && w.Currency == currency, cancellationToken);
+
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var systemWallet = Wallet.CreateSystem(SystemWalletNgnId, initialFunds);
+        await db.Wallets.AddAsync(systemWallet, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return systemWallet;
     }
 
     public async Task AddAsync(Wallet wallet, CancellationToken cancellationToken)

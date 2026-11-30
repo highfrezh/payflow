@@ -28,6 +28,7 @@ builder.Services.AddInfrastructure(connectionString, jwt);
 builder.Services.AddScoped<RegisterUserHandler>();
 builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<TransferFundsHandler>();
+builder.Services.AddScoped<DepositFundsHandler>();
 builder.Services.AddScoped<CreateWalletHandler>();
 builder.Services.AddScoped<GetWalletBalanceHandler>();
 builder.Services.AddScoped<GetWalletHistoryHandler>();
