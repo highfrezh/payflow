@@ -135,13 +135,13 @@ Each architectural component is evaluated with a small experiment, written up in
    docker compose up -d
    ```
 
-2. Configure local secrets for JWT signing and the bootstrap Admin account:
+2. Configure local secrets for JWT signing and the bootstrap Admin account (choose a strong password of your own: at least 8 characters with uppercase, lowercase, and a digit):
    ```powershell
    dotnet user-secrets set "Jwt:SigningKey" "<a-random-string-at-least-32-characters>" --project src/PayFlow.Api
    dotnet user-secrets set "Admin:Email" "admin@payflow.local" --project src/PayFlow.Api
-   dotnet user-secrets set "Admin:Password" "AdminPassword123" --project src/PayFlow.Api
+   dotnet user-secrets set "Admin:Password" "<choose-a-strong-password>" --project src/PayFlow.Api
    ```
-   > At startup, `AdminSeeder` automatically applies pending EF Core migrations, ensures the `Admin` role exists, and provisions the bootstrap Admin user when `Admin:Email` and `Admin:Password` are configured (otherwise admin-only endpoints like `POST /api/admin/deposits` will return `403 Forbidden` for regular users).
+   > In `Development`, `DatabaseInitializer` automatically applies pending EF Core migrations at startup and `AdminSeeder` creates the `Admin` role and bootstrap Admin user when configured (otherwise admin-only endpoints like `POST /api/admin/deposits` will return `403 Forbidden` for regular users). In production, apply migrations as a separate deploy step (`dotnet ef database update`) or set `Database:AutoMigrate=true`.
 
 3. Run the API:
    ```powershell

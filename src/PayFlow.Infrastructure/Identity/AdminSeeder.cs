@@ -1,22 +1,18 @@
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PayFlow.Application.Abstractions;
-using PayFlow.Infrastructure.Persistence;
 
 namespace PayFlow.Infrastructure.Identity;
 
 /// <summary>
-/// Applies pending database migrations, ensures the Admin role exists, and provisions the bootstrap Admin account.
-/// Uses a PostgreSQL session advisory lock so multiple API instances starting concurrently cannot race.
+/// Ensures the Admin role exists and, when configured, provisions the bootstrap Admin account.
 /// Reads Admin:Email and Admin:Password from configuration (user-secrets locally, env vars in production).
 /// </summary>
 public static class AdminSeeder
 {
     public const string AdminRole = "Admin";
-    private const long SeedAdvisoryLockKey = 847291001L;
 
     public static async Task SeedAsync(
         IServiceProvider services,
@@ -26,44 +22,18 @@ public static class AdminSeeder
         using var scope = services.CreateScope();
         var provider = scope.ServiceProvider;
 
-        var db = provider.GetRequiredService<PayFlowDbContext>();
         var roleManager = provider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
         var ids = provider.GetRequiredService<IIdGenerator>();
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(AdminSeeder));
 
-        await db.Database.OpenConnectionAsync(cancellationToken);
-        try
-        {
-            // Serialize startup migration + seeding across replicas using a PostgreSQL advisory lock.
-            await db.Database.ExecuteSqlRawAsync(
-                $"SELECT pg_advisory_lock({SeedAdvisoryLockKey})",
-                cancellationToken);
-
-            try
-            {
-                await db.Database.MigrateAsync(cancellationToken);
-
-                await EnsureAdminRoleAsync(roleManager, ids, cancellationToken);
-                await EnsureAdminUserAsync(userManager, ids, configuration, logger);
-            }
-            finally
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    $"SELECT pg_advisory_unlock({SeedAdvisoryLockKey})",
-                    CancellationToken.None);
-            }
-        }
-        finally
-        {
-            await db.Database.CloseConnectionAsync();
-        }
+        await EnsureAdminRoleAsync(roleManager, ids);
+        await EnsureAdminUserAsync(userManager, ids, configuration, logger);
     }
 
     private static async Task EnsureAdminRoleAsync(
         RoleManager<IdentityRole<Guid>> roleManager,
-        IIdGenerator ids,
-        CancellationToken cancellationToken)
+        IIdGenerator ids)
     {
         if (await roleManager.RoleExistsAsync(AdminRole))
         {
@@ -92,7 +62,7 @@ public static class AdminSeeder
             logger.LogWarning(
                 "Admin:Email or Admin:Password is not configured; skipping bootstrap admin user creation. " +
                 "Set them with: dotnet user-secrets set \"Admin:Email\" \"admin@payflow.local\" --project src/PayFlow.Api " +
-                "and dotnet user-secrets set \"Admin:Password\" \"<strong password>\" --project src/PayFlow.Api");
+                "and dotnet user-secrets set \"Admin:Password\" \"<choose a strong password>\" --project src/PayFlow.Api");
             return;
         }
 

@@ -6,7 +6,7 @@ Content-Type: application/json
 
 {
   "email": "alice@payflow.local",
-  "password": "Password123"
+  "password": "<choose-a-strong-password>"
 }
 
 ### 2. Login as regular user (copy accessToken into @userToken below)
@@ -15,7 +15,7 @@ Content-Type: application/json
 
 {
   "email": "alice@payflow.local",
-  "password": "Password123"
+  "password": "<choose-a-strong-password>"
 }
 
 @userToken = REPLACE_WITH_USER_ACCESS_TOKEN
@@ -37,7 +37,7 @@ Content-Type: application/json
 
 {
   "email": "admin@payflow.local",
-  "password": "AdminPassword123"
+  "password": "<your-configured-admin-password>"
 }
 
 @adminToken = REPLACE_WITH_ADMIN_ACCESS_TOKEN

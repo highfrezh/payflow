@@ -8,7 +8,7 @@ using PayFlow.Application.Transfers;
 using PayFlow.Application.Wallets;
 using PayFlow.Infrastructure;
 using PayFlow.Infrastructure.Authentication;
-using PayFlow.Infrastructure.Identity;
+using PayFlow.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,7 +66,11 @@ if (Encoding.UTF8.GetByteCount(jwt.SigningKey) < 32)
         "dotnet user-secrets set \"Jwt:SigningKey\" \"<a long random value>\" --project src/PayFlow.Api");
 }
 
-await AdminSeeder.SeedAsync(app.Services, app.Configuration);
+var applyMigrations = app.Environment.IsDevelopment()
+    || app.Environment.IsEnvironment("Testing")
+    || app.Configuration.GetValue<bool>("Database:AutoMigrate");
+
+await DatabaseInitializer.InitializeAsync(app.Services, app.Configuration, applyMigrations);
 
 app.UseExceptionHandler();
 
