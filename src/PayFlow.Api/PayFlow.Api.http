@@ -1,6 +1,98 @@
 @PayFlow.Api_HostAddress = http://localhost:5263
 
-GET {{PayFlow.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### 1. Register a regular user
+POST {{PayFlow.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
 
-###
+{
+  "email": "alice@payflow.local",
+  "password": "Password123"
+}
+
+### 2. Login as regular user (copy accessToken into @userToken below)
+POST {{PayFlow.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice@payflow.local",
+  "password": "Password123"
+}
+
+@userToken = REPLACE_WITH_USER_ACCESS_TOKEN
+
+### 3. Create wallet for regular user (copy id into @walletId below)
+POST {{PayFlow.Api_HostAddress}}/api/wallets
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "currency": "NGN"
+}
+
+@walletId = REPLACE_WITH_WALLET_ID
+
+### 4. Login as seeded Admin (uses Admin:Email and Admin:Password from user-secrets)
+POST {{PayFlow.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@payflow.local",
+  "password": "AdminPassword123"
+}
+
+@adminToken = REPLACE_WITH_ADMIN_ACCESS_TOKEN
+
+### 5a. Deposit without token (expect 401 Unauthorized)
+POST {{PayFlow.Api_HostAddress}}/api/admin/deposits
+Content-Type: application/json
+Idempotency-Key: dep-unauth-001
+
+{
+  "destinationWalletId": "{{walletId}}",
+  "amount": 5000,
+  "currency": "NGN"
+}
+
+### 5b. Deposit as regular user (expect 403 Forbidden)
+POST {{PayFlow.Api_HostAddress}}/api/admin/deposits
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+Idempotency-Key: dep-forbidden-001
+
+{
+  "destinationWalletId": "{{walletId}}",
+  "amount": 5000,
+  "currency": "NGN"
+}
+
+### 5c. Deposit as Admin (expect 200 OK; repeat with same key -> same transferId)
+POST {{PayFlow.Api_HostAddress}}/api/admin/deposits
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+Idempotency-Key: dep-001
+
+{
+  "destinationWalletId": "{{walletId}}",
+  "amount": 5000,
+  "currency": "NGN"
+}
+
+### 6. Get current user's wallet balance
+GET {{PayFlow.Api_HostAddress}}/api/wallets/me
+Authorization: Bearer {{userToken}}
+
+### 7. Transfer funds to another wallet
+POST {{PayFlow.Api_HostAddress}}/api/transfers
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+Idempotency-Key: tx-001
+
+{
+  "destinationWalletId": "REPLACE_WITH_RECIPIENT_WALLET_ID",
+  "amount": 1000,
+  "currency": "NGN"
+}
+
+### 8. Paged wallet statement history
+GET {{PayFlow.Api_HostAddress}}/api/wallets/me/history?page=1&pageSize=20
+Authorization: Bearer {{userToken}}

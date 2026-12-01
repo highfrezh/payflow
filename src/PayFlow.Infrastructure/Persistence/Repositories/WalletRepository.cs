@@ -36,13 +36,17 @@ public sealed class WalletRepository(PayFlowDbContext db) : IWalletRepository
     }
 
     public async Task<Guid> GetOrCreateSystemWalletIdAsync(
-        Currency currency,
         Money initialFunds,
         CancellationToken cancellationToken)
     {
+        if (initialFunds.Currency != Currency.NGN)
+        {
+            throw new NotSupportedException("Only an NGN system funding wallet is supported.");
+        }
+
         var existingId = await db.Wallets
             .AsNoTracking()
-            .Where(wallet => wallet.IsSystem && wallet.Currency == currency)
+            .Where(wallet => wallet.IsSystem && wallet.Currency == Currency.NGN)
             .Select(wallet => (Guid?)wallet.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -57,14 +61,14 @@ public sealed class WalletRepository(PayFlowDbContext db) : IWalletRepository
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO wallets (id, user_id, currency, balance_kobo, is_system)
-            VALUES ({SystemWalletNgnId}, {noUser}, {currency.Code}, {initialFunds.Kobo}, {true})
+            VALUES ({SystemWalletNgnId}, {noUser}, {Currency.NGN.Code}, {initialFunds.Kobo}, {true})
             ON CONFLICT (id) DO NOTHING
             """,
             cancellationToken);
 
         return await db.Wallets
             .AsNoTracking()
-            .Where(wallet => wallet.IsSystem && wallet.Currency == currency)
+            .Where(wallet => wallet.IsSystem && wallet.Currency == Currency.NGN)
             .Select(wallet => wallet.Id)
             .FirstAsync(cancellationToken);
     }

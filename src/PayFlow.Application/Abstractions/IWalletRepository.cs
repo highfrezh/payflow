@@ -18,10 +18,10 @@ public interface IWalletRepository
     Task<Wallet?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns the id of the system funding wallet for <paramref name="currency"/>, creating it atomically if absent.
+    /// Returns the id of the NGN system funding wallet, creating it atomically with <paramref name="initialFunds"/> if absent.
     /// Loads no tracked entity so callers must lock and load it via <see cref="GetByIdsForUpdateAsync"/>.
     /// </summary>
-    Task<Guid> GetOrCreateSystemWalletIdAsync(Currency currency, Money initialFunds, CancellationToken cancellationToken);
+    Task<Guid> GetOrCreateSystemWalletIdAsync(Money initialFunds, CancellationToken cancellationToken);
 
     /// <summary>Adds a new wallet to the store.</summary>
     Task AddAsync(Wallet wallet, CancellationToken cancellationToken);

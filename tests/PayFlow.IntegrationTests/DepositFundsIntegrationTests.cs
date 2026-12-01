@@ -168,9 +168,10 @@ public sealed class DepositFundsIntegrationTests(DatabaseFixture fixture) : ICla
             })
             .Build();
 
-        // Run twice to confirm idempotency
-        await AdminSeeder.SeedAsync(provider, config);
-        await AdminSeeder.SeedAsync(provider, config);
+        // Run concurrently across two simulated API replicas to verify advisory lock + idempotency
+        await Task.WhenAll(
+            AdminSeeder.SeedAsync(provider, config),
+            AdminSeeder.SeedAsync(provider, config));
 
         using var scope = provider.CreateScope();
         var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();

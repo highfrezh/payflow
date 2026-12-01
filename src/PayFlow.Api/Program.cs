@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PayFlow.Api.Errors;
 using PayFlow.Application.Auth;
@@ -11,19 +12,7 @@ using PayFlow.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("PayFlowDb")
-    ?? throw new InvalidOperationException("Connection string 'PayFlowDb' is not configured.");
-
-// The signing key is a secret. It is NOT in appsettings.json. Locally it comes from user-secrets.
-var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
-if (Encoding.UTF8.GetByteCount(jwt.SigningKey) < 32)
-{
-    throw new InvalidOperationException(
-        "Jwt:SigningKey is missing or shorter than 32 characters. Set it with: " +
-        "dotnet user-secrets set \"Jwt:SigningKey\" \"<a long random value>\" --project src/PayFlow.Api");
-}
-
-builder.Services.AddInfrastructure(connectionString, jwt);
+builder.Services.AddInfrastructure(builder.Configuration);
 
 // Use cases.
 builder.Services.AddScoped<RegisterUserHandler>();
@@ -37,8 +26,12 @@ builder.Services.AddScoped<GetWalletHistoryHandler>();
 // Anyone calling a protected endpoint must send "Authorization: Bearer <token>". Each token is checked here.
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+    .AddJwtBearer();
+
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((options, jwtAccessor) =>
     {
+        var jwt = jwtAccessor.Value;
         options.MapInboundClaims = false; // keep claim names as written ("sub", "role")
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -54,6 +47,7 @@ builder.Services
             RoleClaimType = "role"
         };
     });
+
 builder.Services.AddAuthorization();
 
 builder.Services.AddControllers();
@@ -62,6 +56,15 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// The signing key is a secret. It is NOT in appsettings.json. Locally it comes from user-secrets.
+var jwt = app.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
+if (Encoding.UTF8.GetByteCount(jwt.SigningKey) < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:SigningKey is missing or shorter than 32 characters. Set it with: " +
+        "dotnet user-secrets set \"Jwt:SigningKey\" \"<a long random value>\" --project src/PayFlow.Api");
+}
 
 await AdminSeeder.SeedAsync(app.Services, app.Configuration);
 
@@ -80,3 +83,5 @@ app.UseAuthorization();  // are you allowed?
 app.MapControllers();
 
 app.Run();
+
+public partial class Program;

@@ -129,11 +129,29 @@ Each architectural component is evaluated with a small experiment, written up in
 | E7. Sharding (optional) | What does partitioning cost and gain at this scale? | Optional |
 
 ## Getting Started
-1. Start the database: `docker compose up -d`
-2. (More steps will be added as the API is built.)
 
+1. Start PostgreSQL:
+   ```powershell
+   docker compose up -d
+   ```
 
-Setup instructions will be added when the initial ASP.N up`.ET Core solution, database configuration, and authentication implementation are ready. The goal is a single-command start with `docker compose
+2. Configure local secrets for JWT signing and the bootstrap Admin account:
+   ```powershell
+   dotnet user-secrets set "Jwt:SigningKey" "<a-random-string-at-least-32-characters>" --project src/PayFlow.Api
+   dotnet user-secrets set "Admin:Email" "admin@payflow.local" --project src/PayFlow.Api
+   dotnet user-secrets set "Admin:Password" "AdminPassword123" --project src/PayFlow.Api
+   ```
+   > At startup, `AdminSeeder` automatically applies pending EF Core migrations, ensures the `Admin` role exists, and provisions the bootstrap Admin user when `Admin:Email` and `Admin:Password` are configured (otherwise admin-only endpoints like `POST /api/admin/deposits` will return `403 Forbidden` for regular users).
+
+3. Run the API:
+   ```powershell
+   dotnet run --project src/PayFlow.Api
+   ```
+
+4. Run unit and integration tests (requires the Docker PostgreSQL container running on port `5433`):
+   ```powershell
+   dotnet test
+   ```
 
 ## Testing and Performance
 

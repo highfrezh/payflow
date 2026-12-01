@@ -51,7 +51,7 @@ public sealed class DepositFundsHandler(
 
         // Resolve only the id (not a tracked entity) before entering the transaction so the system
         // wallet is never read stale before GetByIdsForUpdateAsync acquires its FOR UPDATE row lock.
-        var systemWalletId = await wallets.GetOrCreateSystemWalletIdAsync(Currency.NGN, DefaultSystemReserve, cancellationToken);
+        var systemWalletId = await wallets.GetOrCreateSystemWalletIdAsync(DefaultSystemReserve, cancellationToken);
 
         return await unitOfWork.ExecuteAsync(async ct =>
         {

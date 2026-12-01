@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PayFlow.Application.Abstractions;
@@ -13,14 +14,38 @@ namespace PayFlow.Infrastructure;
 
 public static class DependencyInjection
 {
-    /// <summary>Registers everything the Infrastructure layer provides. Called once from Program.cs.</summary>
+    /// <summary>Registers Infrastructure services using dynamic configuration (supports test overrides).</summary>
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.AddDbContext<PayFlowDbContext>((sp, options) =>
+        {
+            var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString("PayFlowDb")
+                ?? throw new InvalidOperationException("Connection string 'PayFlowDb' is not configured.");
+            options.UseNpgsql(connectionString);
+        });
+
+        services.AddOptions<JwtOptions>()
+            .BindConfiguration(JwtOptions.SectionName);
+
+        return services.AddCoreInfrastructure();
+    }
+
+    /// <summary>Registers Infrastructure services with explicit connection string and JWT options.</summary>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         string connectionString,
         JwtOptions jwtOptions)
     {
         services.AddDbContext<PayFlowDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddSingleton(Options.Create(jwtOptions));
 
+        return services.AddCoreInfrastructure();
+    }
+
+    private static IServiceCollection AddCoreInfrastructure(this IServiceCollection services)
+    {
         // One set per request (they share that request's DbContext and transaction).
         services.AddScoped<IWalletRepository, WalletRepository>();
         services.AddScoped<ITransferRepository, TransferRepository>();
@@ -51,9 +76,6 @@ public static class DependencyInjection
             .AddEntityFrameworkStores<PayFlowDbContext>();
 
         services.AddScoped<IIdentityService, IdentityService>();
-
-        // Access tokens.
-        services.AddSingleton(Options.Create(jwtOptions));
         services.AddSingleton<ITokenService, JwtTokenService>();
 
         return services;
