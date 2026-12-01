@@ -1,6 +1,7 @@
 using PayFlow.Application.Common;
 using PayFlow.Application.Wallets;
 using PayFlow.Domain.Entities;
+using PayFlow.Domain.ValueObjects;
 
 namespace PayFlow.Application.Abstractions;
 
@@ -16,8 +17,11 @@ public interface IWalletRepository
     /// <summary>Finds a wallet by its id, or null if not found.</summary>
     Task<Wallet?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>Gets the system funding wallet for the given currency, or creates it if not yet existing.</summary>
-    Task<Wallet> GetOrCreateSystemWalletAsync(PayFlow.Domain.ValueObjects.Currency currency, PayFlow.Domain.ValueObjects.Money initialFunds, CancellationToken cancellationToken);
+    /// <summary>
+    /// Returns the id of the system funding wallet for <paramref name="currency"/>, creating it atomically if absent.
+    /// Loads no tracked entity so callers must lock and load it via <see cref="GetByIdsForUpdateAsync"/>.
+    /// </summary>
+    Task<Guid> GetOrCreateSystemWalletIdAsync(Currency currency, Money initialFunds, CancellationToken cancellationToken);
 
     /// <summary>Adds a new wallet to the store.</summary>
     Task AddAsync(Wallet wallet, CancellationToken cancellationToken);

@@ -23,7 +23,7 @@ public sealed class DepositFundsHandler(
     TimeProvider clock)
 {
     private const int MaxKeyLength = 100;
-    private static readonly Money DefaultSystemReserve = Money.FromNaira(1_000_000_000m);
+    public static readonly Money DefaultSystemReserve = Money.FromNaira(1_000_000_000m);
 
     public async Task<DepositFundsResult> HandleAsync(
         DepositFundsCommand command,
@@ -49,6 +49,10 @@ public sealed class DepositFundsHandler(
             return Replay(existing, requestHash);
         }
 
+        // Resolve only the id (not a tracked entity) before entering the transaction so the system
+        // wallet is never read stale before GetByIdsForUpdateAsync acquires its FOR UPDATE row lock.
+        var systemWalletId = await wallets.GetOrCreateSystemWalletIdAsync(Currency.NGN, DefaultSystemReserve, cancellationToken);
+
         return await unitOfWork.ExecuteAsync(async ct =>
         {
             var record = new IdempotencyRecord
@@ -67,11 +71,9 @@ public sealed class DepositFundsHandler(
                 return Replay(winner, requestHash);
             }
 
-            var systemWallet = await wallets.GetOrCreateSystemWalletAsync(Currency.NGN, DefaultSystemReserve, ct);
+            var locked = await wallets.GetByIdsForUpdateAsync(new[] { systemWalletId, command.DestinationWalletId }, ct);
 
-            var locked = await wallets.GetByIdsForUpdateAsync(new[] { systemWallet.Id, command.DestinationWalletId }, ct);
-
-            var source = locked.FirstOrDefault(wallet => wallet.Id == systemWallet.Id)
+            var source = locked.FirstOrDefault(wallet => wallet.Id == systemWalletId)
                 ?? throw new InvalidOperationException("System funding wallet not found.");
             var destination = locked.FirstOrDefault(wallet => wallet.Id == command.DestinationWalletId)
                 ?? throw new NotFoundException("Destination wallet not found.");

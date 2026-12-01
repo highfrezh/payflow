@@ -3,6 +3,7 @@ using PayFlow.Application.Abstractions;
 using PayFlow.Application.Common;
 using PayFlow.Application.Wallets;
 using PayFlow.Domain.Entities;
+using PayFlow.Domain.ValueObjects;
 
 namespace PayFlow.Infrastructure.Persistence.Repositories;
 
@@ -34,23 +35,38 @@ public sealed class WalletRepository(PayFlowDbContext db) : IWalletRepository
             .FirstOrDefaultAsync(wallet => wallet.Id == id, cancellationToken);
     }
 
-    public async Task<Wallet> GetOrCreateSystemWalletAsync(
-        PayFlow.Domain.ValueObjects.Currency currency,
-        PayFlow.Domain.ValueObjects.Money initialFunds,
+    public async Task<Guid> GetOrCreateSystemWalletIdAsync(
+        Currency currency,
+        Money initialFunds,
         CancellationToken cancellationToken)
     {
-        var existing = await db.Wallets
-            .FirstOrDefaultAsync(w => w.IsSystem && w.Currency == currency, cancellationToken);
+        var existingId = await db.Wallets
+            .AsNoTracking()
+            .Where(wallet => wallet.IsSystem && wallet.Currency == currency)
+            .Select(wallet => (Guid?)wallet.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (existing is not null)
+        if (existingId.HasValue)
         {
-            return existing;
+            return existingId.Value;
         }
 
-        var systemWallet = Wallet.CreateSystem(SystemWalletNgnId, initialFunds);
-        await db.Wallets.AddAsync(systemWallet, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-        return systemWallet;
+        // Atomic insert with ON CONFLICT DO NOTHING so simultaneous first deposits never collide,
+        // and no Wallet entity is tracked before GetByIdsForUpdateAsync locks the row.
+        Guid? noUser = null;
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO wallets (id, user_id, currency, balance_kobo, is_system)
+            VALUES ({SystemWalletNgnId}, {noUser}, {currency.Code}, {initialFunds.Kobo}, {true})
+            ON CONFLICT (id) DO NOTHING
+            """,
+            cancellationToken);
+
+        return await db.Wallets
+            .AsNoTracking()
+            .Where(wallet => wallet.IsSystem && wallet.Currency == currency)
+            .Select(wallet => wallet.Id)
+            .FirstAsync(cancellationToken);
     }
 
     public async Task AddAsync(Wallet wallet, CancellationToken cancellationToken)

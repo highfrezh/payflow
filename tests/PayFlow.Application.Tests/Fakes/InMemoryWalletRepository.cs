@@ -26,7 +26,7 @@ internal sealed class InMemoryWalletRepository : IWalletRepository
     public Task<Wallet?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(_wallets.TryGetValue(id, out var wallet) ? wallet : null);
 
-    public Task<Wallet> GetOrCreateSystemWalletAsync(
+    public Task<Guid> GetOrCreateSystemWalletIdAsync(
         PayFlow.Domain.ValueObjects.Currency currency,
         PayFlow.Domain.ValueObjects.Money initialFunds,
         CancellationToken cancellationToken)
@@ -34,12 +34,12 @@ internal sealed class InMemoryWalletRepository : IWalletRepository
         var existing = _wallets.Values.FirstOrDefault(w => w.IsSystem && w.Currency == currency);
         if (existing is not null)
         {
-            return Task.FromResult(existing);
+            return Task.FromResult(existing.Id);
         }
 
         var systemWallet = Wallet.CreateSystem(Guid.NewGuid(), initialFunds);
         _wallets[systemWallet.Id] = systemWallet;
-        return Task.FromResult(systemWallet);
+        return Task.FromResult(systemWallet.Id);
     }
 
     public Task AddAsync(Wallet wallet, CancellationToken cancellationToken)

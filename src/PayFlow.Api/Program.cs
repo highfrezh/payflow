@@ -7,6 +7,7 @@ using PayFlow.Application.Transfers;
 using PayFlow.Application.Wallets;
 using PayFlow.Infrastructure;
 using PayFlow.Infrastructure.Authentication;
+using PayFlow.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -61,6 +62,8 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+await AdminSeeder.SeedAsync(app.Services, app.Configuration);
 
 app.UseExceptionHandler();
 

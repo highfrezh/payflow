@@ -17,6 +17,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     private readonly string _connectionString;
 
+    public string ConnectionString => _connectionString;
+
     public DatabaseFixture()
     {
         var server = Environment.GetEnvironmentVariable("PAYFLOW_TEST_SERVER") ?? DefaultServer;
