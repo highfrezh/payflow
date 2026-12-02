@@ -1,16 +1,25 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PayFlow.Api.Errors;
+using PayFlow.Api.Health;
 using PayFlow.Application.Auth;
 using PayFlow.Application.Transfers;
 using PayFlow.Application.Wallets;
 using PayFlow.Infrastructure;
 using PayFlow.Infrastructure.Authentication;
 using PayFlow.Infrastructure.Persistence;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, services, configuration) =>
+    configuration
+        .ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext());
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -60,6 +69,9 @@ builder.Services.AddProblemDetails(options =>
 });
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
+builder.Services
+    .AddHealthChecks()
+    .AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
 
 var app = builder.Build();
 
@@ -80,6 +92,18 @@ await DatabaseInitializer.InitializeAsync(app.Services, app.Configuration, apply
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseSerilogRequestLogging(options =>
+{
+    options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+    {
+        diagnosticContext.Set("TraceId", httpContext.TraceIdentifier);
+        var userId = httpContext.User.FindFirst("sub")?.Value;
+        if (!string.IsNullOrEmpty(userId))
+        {
+            diagnosticContext.Set("UserId", userId);
+        }
+    };
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -94,6 +118,17 @@ app.UseHttpsRedirection();
 
 app.UseAuthentication(); // who are you?
 app.UseAuthorization();  // are you allowed?
+
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Predicate = _ => false
+});
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = HealthCheckResponseWriter.WriteAsync
+});
 
 app.MapControllers();
 
