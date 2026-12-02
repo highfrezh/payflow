@@ -161,13 +161,13 @@ Performance results will be reported after load testing. Capacity estimates are 
 
 ## Project Status
 
-**Current stage:** Design complete, implementation starting.
+**Current stage:** Phase 3 complete (Core API, authentication, tests, and CI). Scale-out, Redis, replication, and outbox are next.
 
 | Area | Status |
 |---|---|
 | Requirements, estimation, architecture, data model | Complete |
-| Core API (auth, wallets, transfers, history) | In progress |
-| Automated tests and CI | Planned |
+| Core API (auth, wallets, transfers, history, deposits) | Complete |
+| Automated tests and CI | Complete |
 | Redis, RabbitMQ and outbox | Planned |
 | Load testing and experiments | Planned |
 
