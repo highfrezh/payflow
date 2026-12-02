@@ -120,7 +120,7 @@ Each architectural component is evaluated with a small experiment, written up in
 
 | Experiment | Question | Status |
 |---|---|---|
-| E1. Horizontal scaling | How do throughput and p95 latency change from 1 to 2 or 3 API instances? | Planned |
+| E1. Horizontal scaling | How do throughput and p95 latency change from 1 to 2 or 3 API instances? | [Measured](docs/experiments/E1-horizontal-scaling.md) |
 | E2. Caching | What does Redis cache-aside change for read latency and database load? | Planned |
 | E3. Read replica | How much replica lag appears under load, and which reads can safely use it? | Planned |
 | E4. Rate limiting | How do different algorithms behave under bursts? | Planned |
