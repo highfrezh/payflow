@@ -54,6 +54,8 @@ public sealed class WalletsController(
 
         var result = await getBalance.HandleAsync(new GetWalletBalanceQuery(userId), cancellationToken);
 
+        Response.Headers["X-Cache"] = result.FromCache ? "HIT" : "MISS";
+
         return Ok(new WalletResponse(
             result.WalletId,
             result.UserId,

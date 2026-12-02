@@ -14,10 +14,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Database__AutoMigrate: "true"
       ConnectionStrings__PayFlowDb: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-payflow};Username=${POSTGRES_USER:-payflow};Password=${POSTGRES_PASSWORD:-payflow_dev_password}"
+      ConnectionStrings__Redis: "redis:6379"
+      RateLimiting__Enabled: "${RATE_LIMIT_ENABLED:-true}"
+      RateLimiting__Algorithm: "${RATE_LIMIT_ALGORITHM:-SlidingWindow}"
+      RateLimiting__PermitLimit: "${RATE_LIMIT_PERMIT:-1000}"
+      RateLimiting__WindowSeconds: "${RATE_LIMIT_WINDOW_SECONDS:-60}"
+      WalletCache__Enabled: "${WALLET_CACHE_ENABLED:-true}"
+      WalletCache__TtlSeconds: "${WALLET_CACHE_TTL_SECONDS:-30}"
       Jwt__Issuer: "PayFlow"
       Jwt__Audience: "PayFlow.Api"
       Jwt__SigningKey: "${JWT_SIGNING_KEY:-payflow-local-scale-signing-key-at-least-32-chars}"

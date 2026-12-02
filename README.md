@@ -33,9 +33,9 @@ Each concept is introduced only when it is built and tested. The status column r
 | 1. Scale from zero to millions | Stateless servers, load balancer, caching, replication, message queue | Multiple API instances behind a load balancer, Redis cache, PostgreSQL read replica, RabbitMQ | Designed |
 | 2. Back-of-the-envelope estimation | Traffic, storage and peak-load estimates | [Capacity estimation](docs/capacity-estimation.md), later compared with measured results | Done |
 | 3. Interview framework | Requirements, estimates, high-level design, deep dive | Documentation follows this order | Done |
-| 4. Rate limiter | Rate limiting algorithms | ASP.NET Core rate limiting with shared Redis counters | Planned |
+| 4. Rate limiter | Rate limiting algorithms | ASP.NET Core middleware with shared Redis counters (`SlidingWindow` & `FixedWindow`) | Done |
 | 5. Consistent hashing | Data partitioning | Optional sharding experiment | Optional |
-| 6. Key-value store | Replication and consistency trade-offs | Replica lag demonstration, balance reads kept on the primary | Planned |
+| 6. Key-value store | Replication and consistency trade-offs | Redis cache-aside balance reads with post-commit invalidation (writes stay on PostgreSQL primary) | In progress |
 | 7. Unique ID generator | Distributed, sortable IDs | Transaction and event identifiers | Planned |
 | 10. Notification system | Reliable asynchronous delivery | Transactional outbox, retries, dead-letter queue, duplicate-safe consumers | Planned |
 

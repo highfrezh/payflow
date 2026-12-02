@@ -17,7 +17,8 @@ public sealed class TransferFundsHandler(
     IIdempotencyRepository idempotency,
     IUnitOfWork unitOfWork,
     IIdGenerator ids,
-    TimeProvider clock)
+    TimeProvider clock,
+    IWalletBalanceCache? balanceCache = null)
 {
     private const int MaxKeyLength = 100;
 
@@ -50,7 +51,9 @@ public sealed class TransferFundsHandler(
         var senderWalletId = await wallets.GetWalletIdByUserIdAsync(command.UserId, cancellationToken)
             ?? throw new NotFoundException("You do not have a wallet.");
 
-        return await unitOfWork.ExecuteAsync(async ct =>
+        Guid? destinationUserId = null;
+
+        var result = await unitOfWork.ExecuteAsync(async ct =>
         {
             // Claim the key FIRST. If an identical request is running at the same moment, this waits for it,
             // so only one of them can go on to move money.
@@ -78,11 +81,13 @@ public sealed class TransferFundsHandler(
             var destination = locked.FirstOrDefault(wallet => wallet.Id == command.DestinationWalletId)
                 ?? throw new NotFoundException("Recipient wallet not found.");
 
+            destinationUserId = destination.UserId;
+
             var transfer = Transfer.Execute(ids.NewId, source, destination, amount, TransferType.Transfer, clock.GetUtcNow());
 
             await transfers.AddAsync(transfer, ct);
 
-            var result = new TransferFundsResult(
+            var transferResult = new TransferFundsResult(
                 transfer.Id,
                 amount.ToNaira(),
                 Currency.NGN.Code,
@@ -90,10 +95,22 @@ public sealed class TransferFundsHandler(
                 transfer.CreatedAt);
 
             // Saved in the same transaction as the transfer: both are committed together, or neither is.
-            await idempotency.CompleteAsync(command.UserId, command.IdempotencyKey, transfer.Id, JsonSerializer.Serialize(result), ct);
+            await idempotency.CompleteAsync(command.UserId, command.IdempotencyKey, transfer.Id, JsonSerializer.Serialize(transferResult), ct);
 
-            return result;
+            return transferResult;
         }, cancellationToken);
+
+        // Invalidate caches ONLY after commit so concurrent readers never re-cache pre-commit balances.
+        if (!result.Replayed && balanceCache is not null)
+        {
+            await balanceCache.InvalidateAsync(command.UserId, cancellationToken);
+            if (destinationUserId.HasValue)
+            {
+                await balanceCache.InvalidateAsync(destinationUserId.Value, cancellationToken);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Same key and same request: return the saved answer. Same key but a different request: refuse.</summary>

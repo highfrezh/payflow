@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PayFlow.Api.Errors;
 using PayFlow.Api.Health;
+using PayFlow.Api.RateLimiting;
 using PayFlow.Application.Auth;
 using PayFlow.Application.Transfers;
 using PayFlow.Application.Wallets;
@@ -58,6 +59,10 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 
 builder.Services.AddAuthorization();
+
+builder.Services.AddOptions<RateLimitingOptions>()
+    .BindConfiguration(RateLimitingOptions.SectionName);
+builder.Services.AddSingleton<RedisRateLimiter>();
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails(options =>
@@ -117,6 +122,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseAuthentication(); // who are you?
+app.UseMiddleware<RateLimitingMiddleware>();
 app.UseAuthorization();  // are you allowed?
 
 app.MapHealthChecks("/health", new HealthCheckOptions

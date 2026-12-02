@@ -5,10 +5,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PayFlow.Application.Abstractions;
 using PayFlow.Infrastructure.Authentication;
+using PayFlow.Infrastructure.Caching;
 using PayFlow.Infrastructure.Identity;
 using PayFlow.Infrastructure.Persistence;
 using PayFlow.Infrastructure.Persistence.Repositories;
 using PayFlow.Infrastructure.Services;
+using StackExchange.Redis;
 
 namespace PayFlow.Infrastructure;
 
@@ -28,6 +30,18 @@ public static class DependencyInjection
 
         services.AddOptions<JwtOptions>()
             .BindConfiguration(JwtOptions.SectionName);
+
+        services.AddSingleton<IConnectionMultiplexer>(sp =>
+        {
+            var redisConnection = sp.GetRequiredService<IConfiguration>().GetConnectionString("Redis") ?? "localhost:6379";
+            var options = ConfigurationOptions.Parse(redisConnection);
+            options.AbortOnConnectFail = false;
+            return ConnectionMultiplexer.Connect(options);
+        });
+
+        services.AddOptions<WalletCacheOptions>()
+            .BindConfiguration(WalletCacheOptions.SectionName);
+        services.AddSingleton<IWalletBalanceCache, RedisWalletBalanceCache>();
 
         return services.AddCoreInfrastructure();
     }

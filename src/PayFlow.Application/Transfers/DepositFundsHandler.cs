@@ -20,7 +20,8 @@ public sealed class DepositFundsHandler(
     IIdempotencyRepository idempotency,
     IUnitOfWork unitOfWork,
     IIdGenerator ids,
-    TimeProvider clock)
+    TimeProvider clock,
+    IWalletBalanceCache? balanceCache = null)
 {
     private const int MaxKeyLength = 100;
     public static readonly Money DefaultSystemReserve = Money.FromNaira(1_000_000_000m);
@@ -53,7 +54,9 @@ public sealed class DepositFundsHandler(
         // wallet is never read stale before GetByIdsForUpdateAsync acquires its FOR UPDATE row lock.
         var systemWalletId = await wallets.GetOrCreateSystemWalletIdAsync(DefaultSystemReserve, cancellationToken);
 
-        return await unitOfWork.ExecuteAsync(async ct =>
+        Guid? destinationUserId = null;
+
+        var result = await unitOfWork.ExecuteAsync(async ct =>
         {
             var record = new IdempotencyRecord
             {
@@ -78,11 +81,13 @@ public sealed class DepositFundsHandler(
             var destination = locked.FirstOrDefault(wallet => wallet.Id == command.DestinationWalletId)
                 ?? throw new NotFoundException("Destination wallet not found.");
 
+            destinationUserId = destination.UserId;
+
             var transfer = Transfer.Execute(ids.NewId, source, destination, amount, TransferType.Deposit, clock.GetUtcNow());
 
             await transfers.AddAsync(transfer, ct);
 
-            var result = new DepositFundsResult(
+            var depositResult = new DepositFundsResult(
                 transfer.Id,
                 destination.Id,
                 amount.ToNaira(),
@@ -90,10 +95,17 @@ public sealed class DepositFundsHandler(
                 destination.Balance.ToNaira(),
                 transfer.CreatedAt);
 
-            await idempotency.CompleteAsync(command.AdminUserId, command.IdempotencyKey, transfer.Id, JsonSerializer.Serialize(result), ct);
+            await idempotency.CompleteAsync(command.AdminUserId, command.IdempotencyKey, transfer.Id, JsonSerializer.Serialize(depositResult), ct);
 
-            return result;
+            return depositResult;
         }, cancellationToken);
+
+        if (!result.Replayed && balanceCache is not null && destinationUserId.HasValue)
+        {
+            await balanceCache.InvalidateAsync(destinationUserId.Value, cancellationToken);
+        }
+
+        return result;
     }
 
     private static DepositFundsResult Replay(IdempotencyRecord record, string requestHash)
