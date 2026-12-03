@@ -121,9 +121,9 @@ Each architectural component is evaluated with a small experiment, written up in
 | Experiment | Question | Status |
 |---|---|---|
 | E1. Horizontal scaling | How do throughput and p95 latency change from 1 to 2 or 3 API instances? | [Measured](docs/experiments/E1-horizontal-scaling.md) |
-| E2. Caching | What does Redis cache-aside change for read latency and database load? | Planned |
+| E2. Caching | What does Redis cache-aside change for read latency and database load? | [Measured](docs/experiments/E2-caching.md) |
 | E3. Read replica | How much replica lag appears under load, and which reads can safely use it? | Planned |
-| E4. Rate limiting | How do different algorithms behave under bursts? | Planned |
+| E4. Rate limiting | How do different algorithms behave under bursts? | [Measured](docs/experiments/E4-rate-limiting.md) |
 | E5. Outbox reliability | Are events lost or duplicated if the publisher or worker crashes? | Planned |
 | E6. Transfer correctness | Do parallel transfers and repeated idempotency keys ever overspend or double-execute? | Planned |
 | E7. Sharding (optional) | What does partitioning cost and gain at this scale? | Optional |

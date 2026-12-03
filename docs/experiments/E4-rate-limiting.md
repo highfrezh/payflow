@@ -6,7 +6,7 @@
 |---|---|
 | Redis service + `RedisRateLimiter` (`FixedWindow` & `SlidingWindow` Lua) | **Implemented** |
 | Multi-instance integration test (`RateLimitingTests`) | **Implemented** |
-| Burst comparison run (`docs/experiments/e4/burst-test.js`) | **Ready to run** |
+| Burst comparison run (`docs/experiments/e4/burst-test.js`) | **Measured** (results below) |
 
 ---
 
@@ -25,6 +25,7 @@
    ```powershell
    $env:RATE_LIMIT_ALGORITHM="SlidingWindow"; $env:RATE_LIMIT_PERMIT="50"; $env:RATE_LIMIT_WINDOW_SECONDS="30"
    docker compose -f docker-compose.yml -f docker-compose.scale.yml up -d --build --scale api=2
+   docker compose -f docker-compose.yml -f docker-compose.scale.yml restart nginx
    ```
 2. Run the burst test (200 requests across 10 VUs):
    ```powershell
@@ -34,9 +35,18 @@
 
 ---
 
-## 3. Results
+## 3. Results (measured)
 
-| Algorithm | API Instances | Configured Limit | Requests Sent | Allowed (`200`) | Throttled (`429`) |
-|---|---|---|---|---|---|
-| `SlidingWindow` | 2 | 50 / 30s | 200 | _TBD_ | _TBD_ |
-| `FixedWindow` | 2 | 50 / 30s | 200 | _TBD_ | _TBD_ |
+Workload: 10 VUs × 20 iterations (`200` burst requests + `1` authenticated `POST /api/wallets` in `setup()`), limit set to `50` requests per `30s` shared across 2 API instances behind Nginx.
+
+| Algorithm | API Instances | Configured Limit | Burst Requests | Allowed (`200`) | Throttled (`429`) | Total Allowed (incl. setup) |
+|---|---|---|---|---|---|---|
+| `SlidingWindow` | 2 | 50 / 30s | 200 | 49 | 151 | **50 / 50** |
+| `FixedWindow` | 2 | 50 / 30s | 200 | 49 | 151 | **50 / 50** |
+
+---
+
+## 4. Conclusion
+
+- **H1 confirmed:** Even with 2 stateless API instances round-robined behind Nginx, the shared Redis Lua rate limiter enforced the exact global limit (`50` allowed total across setup + burst, `151` rejected with `429 Too Many Requests` + `ProblemDetails` + `Retry-After`) with zero double-counting.
+- **Trade-off between algorithms:** `FixedWindow` uses a single integer key (`O(1)` memory per user/window) and averaged `51.83 ms` (`p95 = 303 ms`) under burst, while `SlidingWindow` uses a `ZSET` (`O(limit)` memory) and averaged `86.48 ms` (`p95 = 565.69 ms`) in exchange for eliminating window-boundary double-bursts.
