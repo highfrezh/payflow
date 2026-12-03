@@ -9,11 +9,8 @@ using PayFlow.Infrastructure.Persistence.Converters;
 
 namespace PayFlow.Infrastructure.Persistence;
 
-/// <summary>
-/// The whole database. It inherits the ASP.NET Core Identity tables (AspNetUsers, AspNetRoles, ...)
-/// and adds PayFlow's own.
-/// </summary>
-public sealed class PayFlowDbContext(DbContextOptions<PayFlowDbContext> options)
+/// <summary>Shared EF Core model definition for primary and read-replica contexts.</summary>
+public abstract class PayFlowDbContextBase(DbContextOptions options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Wallet> Wallets => Set<Wallet>();
@@ -33,6 +30,10 @@ public sealed class PayFlowDbContext(DbContextOptions<PayFlowDbContext> options)
         base.OnModelCreating(modelBuilder); // creates the Identity tables. Must come first.
 
         // Picks up every *Configuration class in this project automatically.
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PayFlowDbContext).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PayFlowDbContextBase).Assembly);
     }
 }
+
+/// <summary>Primary read-write database context.</summary>
+public sealed class PayFlowDbContext(DbContextOptions<PayFlowDbContext> options)
+    : PayFlowDbContextBase(options);

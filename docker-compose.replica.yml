@@ -1,0 +1,115 @@
+# Standalone streaming replication stack for Experiment E3 (Primary + Standby Read Replica).
+# Usage:
+#   docker compose -f docker-compose.replica.yml up -d --build
+#   $env:REPLICA_DELAY="2s"; docker compose -f docker-compose.replica.yml up -d
+#   docker compose -f docker-compose.replica.yml down -v
+
+services:
+  postgres-primary:
+    image: postgres:17
+    container_name: payflow-pg-primary
+    environment:
+      POSTGRES_USER: payflow
+      POSTGRES_PASSWORD: payflow_dev_password
+      POSTGRES_DB: payflow
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=5
+      - -c
+      - max_replication_slots=5
+      - -c
+      - hot_standby=on
+    ports:
+      - "5435:5432"
+    volumes:
+      - payflow-primary-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payflow -d payflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-replica:
+    image: postgres:17
+    container_name: payflow-pg-replica
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: payflow_dev_password
+      REPLICA_DELAY: ${REPLICA_DELAY:-0ms}
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -e
+        if [ ! -s /var/lib/postgresql/data/PG_VERSION ]; then
+          rm -rf /var/lib/postgresql/data/*
+          pg_basebackup -h postgres-primary -p 5432 -U payflow -D /var/lib/postgresql/data -Fp -Xs -P -R
+          chmod 700 /var/lib/postgresql/data
+        fi
+        exec docker-entrypoint.sh postgres -c hot_standby=on -c "recovery_min_apply_delay=${REPLICA_DELAY:-0ms}"
+    ports:
+      - "5436:5432"
+    volumes:
+      - payflow-replica-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payflow -d payflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    container_name: payflow-e3-redis
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-replica:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__AutoMigrate: "true"
+      ConnectionStrings__PayFlowDb: "Host=postgres-primary;Port=5432;Database=payflow;Username=payflow;Password=payflow_dev_password"
+      ConnectionStrings__PayFlowReadReplica: "Host=postgres-replica;Port=5432;Database=payflow;Username=payflow;Password=payflow_dev_password"
+      ConnectionStrings__Redis: "redis:6379"
+      Jwt__Issuer: "PayFlow"
+      Jwt__Audience: "PayFlow.Api"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:-payflow-local-scale-signing-key-at-least-32-chars}"
+      Admin__Email: "${ADMIN_EMAIL:-admin@payflow.local}"
+      Admin__Password: "${ADMIN_PASSWORD:-ScaleTestAdmin123}"
+      RateLimiting__PermitLimit: "10000"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: payflow-e3-nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  payflow-primary-data:
+  payflow-replica-data:

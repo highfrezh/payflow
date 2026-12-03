@@ -35,7 +35,7 @@ Each concept is introduced only when it is built and tested. The status column r
 | 3. Interview framework | Requirements, estimates, high-level design, deep dive | Documentation follows this order | Done |
 | 4. Rate limiter | Rate limiting algorithms | ASP.NET Core middleware with shared Redis counters (`SlidingWindow` & `FixedWindow`) | Done |
 | 5. Consistent hashing | Data partitioning | Optional sharding experiment | Optional |
-| 6. Key-value store | Replication and consistency trade-offs | Redis cache-aside balance reads with post-commit invalidation (writes stay on PostgreSQL primary) | In progress |
+| 6. Key-value store | Replication and consistency trade-offs | Redis cache-aside balance reads + PostgreSQL streaming read replica for statement history | Done |
 | 7. Unique ID generator | Distributed, sortable IDs | Transaction and event identifiers | Planned |
 | 10. Notification system | Reliable asynchronous delivery | Transactional outbox, retries, dead-letter queue, duplicate-safe consumers | Planned |
 

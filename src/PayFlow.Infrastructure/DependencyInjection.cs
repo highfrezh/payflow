@@ -28,6 +28,18 @@ public static class DependencyInjection
             options.UseNpgsql(connectionString);
         });
 
+        services.AddDbContext<PayFlowReadDbContext>((sp, options) =>
+        {
+            var cfg = sp.GetRequiredService<IConfiguration>();
+            var replicaConnectionString = cfg.GetConnectionString("PayFlowReadReplica");
+            var target = !string.IsNullOrWhiteSpace(replicaConnectionString)
+                ? replicaConnectionString
+                : cfg.GetConnectionString("PayFlowDb")
+                    ?? throw new InvalidOperationException("Connection string 'PayFlowDb' is not configured.");
+            options.UseNpgsql(target)
+                .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
+        });
+
         services.AddOptions<JwtOptions>()
             .BindConfiguration(JwtOptions.SectionName);
 
@@ -53,6 +65,8 @@ public static class DependencyInjection
         JwtOptions jwtOptions)
     {
         services.AddDbContext<PayFlowDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<PayFlowReadDbContext>(options =>
+            options.UseNpgsql(connectionString).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         services.AddSingleton(Options.Create(jwtOptions));
 
         return services.AddCoreInfrastructure();

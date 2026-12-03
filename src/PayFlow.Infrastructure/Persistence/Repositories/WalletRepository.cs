@@ -7,7 +7,7 @@ using PayFlow.Domain.ValueObjects;
 
 namespace PayFlow.Infrastructure.Persistence.Repositories;
 
-public sealed class WalletRepository(PayFlowDbContext db) : IWalletRepository
+public sealed class WalletRepository(PayFlowDbContext db, PayFlowReadDbContext? readDb = null) : IWalletRepository
 {
     public static readonly Guid SystemWalletNgnId = new("00000000-0000-0000-0000-000000000001");
 
@@ -104,7 +104,9 @@ public sealed class WalletRepository(PayFlowDbContext db) : IWalletRepository
         int pageSize,
         CancellationToken cancellationToken)
     {
-        var query = db.LedgerEntries
+        // Eligible read-only query: routed to the read replica when configured.
+        var ledgerEntries = readDb?.LedgerEntries ?? db.LedgerEntries;
+        var query = ledgerEntries
             .AsNoTracking()
             .Where(entry => entry.WalletId == walletId);
 
